@@ -194,7 +194,7 @@
     <div class="view hidden" id="view-sicherung">
       <button class="back" data-back>← Übersicht</button>
       <div class="grp">Sicherung der Website</div>
-      <p class="muted" style="margin:-.2rem 0 .7rem">Eine Sicherung enthält alle Seiten, Bilder, Einstellungen sowie Termine, Bewerbungen und Anfragen. Es wird immer nur die <b>neueste</b> Sicherung aufbewahrt – eine neue ersetzt die vorherige. Automatisch wird <b>täglich</b> gesichert (nachts um 3:17 Uhr).</p>
+      <p class="muted" style="margin:-.2rem 0 .7rem">Eine Sicherung enthält alle Seiten, Bilder, Einstellungen sowie Termine, Bewerbungen und Anfragen. Es werden die letzten <b>3 Stände</b> aufbewahrt – der älteste fällt weg. Automatisch wird <b>täglich</b> gesichert (nachts um 3:17 Uhr).</p>
       <div class="warnbox">⚠️ Die Datei enthält <b>personenbezogene Daten</b> (Namen, Anschriften, Bewerbungsunterlagen). Bitte sicher aufbewahren und nicht weitergeben.</div>
       <div id="backupBox"><p class="muted">Wird geladen …</p></div>
       <div class="approw" style="margin-top:.9rem">
@@ -409,10 +409,22 @@
         n.textContent="Noch keine Sicherung vorhanden. Mit „Jetzt sichern“ die erste anlegen.";
         box.appendChild(n); return;
       }
-      var b=items[0];
+      if(c) c.textContent=items.length+(items.length===1?" Stand":" Stände");
+      items.forEach(function(b,ix){ box.appendChild(bkCard(b,ix)); });
+      var hint=document.createElement("p"); hint.className="muted"; hint.style.marginTop=".5rem";
+      hint.textContent="Es werden die letzten 3 Stände aufbewahrt. Die Download-Links gelten aus Sicherheitsgründen 1 Stunde – danach die Seite neu laden.";
+      box.appendChild(hint);
+    });
+  }
+  function bkCard(b, ix){
       var d=new Date(b.created_at);
-      if(c) c.textContent="vom "+d.toLocaleDateString("de-DE");
       var card=document.createElement("div"); card.className="bkcard";
+      if(ix>0) card.style.opacity=".85";
+      card.style.marginBottom=".7rem";
+      var tag=document.createElement("span"); tag.className="badge"+(ix===0?"":" gesichtet");
+      tag.textContent = ix===0 ? "aktuellste" : "älterer Stand";
+      tag.style.marginBottom=".4rem"; tag.style.display="inline-block";
+      card.appendChild(tag);
       var nm=document.createElement("div"); nm.className="bkname"; nm.textContent=b.filename; card.appendChild(nm);
       var g=document.createElement("div"); g.className="bkgrid";
       var k=b.contents||{};
@@ -434,16 +446,12 @@
         dl.setAttribute("download",b.filename); dl.textContent="⬇ Herunterladen"; row.appendChild(dl); }
       var del=document.createElement("button"); del.textContent="Löschen";
       del.onclick=function(){
-        if(!window.confirm("Diese Sicherung endgültig löschen? Danach ist keine Sicherung mehr vorhanden.")) return;
+        if(!window.confirm("Diesen Sicherungsstand endgültig löschen?")) return;
         callFn({action:"delete-backup",id:b.id}).then(function(x){
           if(x.ok){ setS("Sicherung gelöscht.","ok"); loadBackups(); } else setS("Löschen fehlgeschlagen.","err"); });
       };
       row.appendChild(del); card.appendChild(row);
-      box.appendChild(card);
-      var hint=document.createElement("p"); hint.className="muted"; hint.style.marginTop=".5rem";
-      hint.textContent="Der Download-Link gilt aus Sicherheitsgründen 1 Stunde. Danach die Seite neu laden.";
-      box.appendChild(hint);
-    });
+      return card;
   }
   function wireBackup(){
     var cb=$("bkCreate");

@@ -194,6 +194,7 @@ function replaceZoneInner(html: string, zone: string, inner: string): string | n
    signierte Links – nie oeffentlich.                                              */
 const BACKUP_MAX_FILE_BYTES = 40 * 1024 * 1024; // Obergrenze fuer mitgesicherte Unterlagen
 const BACKUP_EVERY_DAYS = Number(Deno.env.get("BACKUP_EVERY_DAYS") || "60"); // Abstand der Automatik
+const BACKUP_KEEP = Math.max(1, Number(Deno.env.get("BACKUP_KEEP") || "3"));  // Anzahl aufbewahrter Staende
 const BACKUP_CRON_SECRET = Deno.env.get("BACKUP_CRON_SECRET") || "";        // Geheimnis nur fuer den Zeitplan
 const BACKUP_TABLES = ["devries_bookings", "devries_applications", "devries_contacts", "devries_consents"];
 
@@ -368,10 +369,13 @@ async function storeBackup(admin: Admin, kind: string) {
     .select("id, created_at, filename, size_bytes, kind, contents").single();
   if (error) { await admin.storage.from("backups").remove([path]); return { error: "db_error" }; }
 
-  // Vorherige Sicherungen entfernen – gewuenscht ist nur die jeweils neueste.
-  const { data: alt } = await admin.from("devries_backups").select("id, path").neq("id", row.id);
-  const alteIds = ((alt || []) as Record<string, unknown>[]).map((x) => String(x.id));
-  const altePfade = ((alt || []) as Record<string, unknown>[]).map((x) => String(x.path)).filter(Boolean);
+  // Es werden die letzten BACKUP_KEEP Sicherungen aufbewahrt; alles Aeltere faellt weg.
+  // So bleibt bei taeglichem Rhythmus ein Rueckgriff von mehreren Tagen erhalten.
+  const { data: alle } = await admin.from("devries_backups")
+    .select("id, path").order("created_at", { ascending: false });
+  const ueberzaehlig = ((alle || []) as Record<string, unknown>[]).slice(BACKUP_KEEP);
+  const alteIds = ueberzaehlig.map((x) => String(x.id));
+  const altePfade = ueberzaehlig.map((x) => String(x.path)).filter(Boolean);
   if (altePfade.length) await admin.storage.from("backups").remove(altePfade);
   if (alteIds.length) await admin.from("devries_backups").delete().in("id", alteIds);
 
