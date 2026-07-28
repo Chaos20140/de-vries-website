@@ -4,6 +4,7 @@
 // und darf NUR dieses eine Repo beschreiben. Deploy mit --no-verify-jwt
 // (das Passwort ist die Zugangskontrolle).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import JSZip from "https://esm.sh/jszip@3.10.1";
 // Whitelist-Membership NUR über eigene Properties prüfen (kein __proto__/constructor über die Prototypkette).
 const has = (o: Record<string, unknown>, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k);
 
@@ -186,6 +187,140 @@ function replaceZoneInner(html: string, zone: string, inner: string): string | n
   return html.slice(0, openEnd) + inner + html.slice(closeStart);
 }
 
+/* ============================ Sicherungen (Backups) ============================
+   Eine Sicherung ist eine ZIP-Datei im PRIVATEN Bucket "backups". Sie enthaelt den
+   kompletten Seitenstand (Seiten, Assets, Konfiguration) und die gespeicherten Daten.
+   Weil personenbezogene Daten enthalten sind, gibt es sie nur ueber kurzlebige,
+   signierte Links – nie oeffentlich.                                              */
+const BACKUP_MAX_FILE_BYTES = 40 * 1024 * 1024; // Obergrenze fuer mitgesicherte Unterlagen
+const BACKUP_EVERY_DAYS = Number(Deno.env.get("BACKUP_EVERY_DAYS") || "60"); // Abstand der Automatik
+const BACKUP_CRON_SECRET = Deno.env.get("BACKUP_CRON_SECRET") || "";        // Geheimnis nur fuer den Zeitplan
+const BACKUP_TABLES = ["devries_bookings", "devries_applications", "devries_contacts", "devries_consents"];
+
+async function getFileBytes(path: string): Promise<Uint8Array> {
+  const r = await gh(`contents/${encodeURIComponent(path)}?ref=${GH_BRANCH}`);
+  if (!r.ok) throw new Error("getFileBytes " + r.status);
+  const d = await r.json();
+  const bin = atob((d.content as string).replace(/\n/g, ""));
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0));
+}
+async function listRepoDir(path: string): Promise<string[]> {
+  const r = await gh(`contents/${encodeURIComponent(path)}?ref=${GH_BRANCH}`);
+  if (!r.ok) return [];
+  const d = await r.json();
+  return Array.isArray(d) ? d.filter((x: Record<string, unknown>) => x.type === "file").map((x: Record<string, unknown>) => String(x.path)) : [];
+}
+// CSV fuer Excel. Fuehrende = + - @ werden entschaerft, sonst fuehrt Excel sie als Formel aus.
+function toCsv(rows: Record<string, unknown>[]): string {
+  if (!rows.length) return "";
+  const cols = Object.keys(rows[0]);
+  const cell = (v: unknown) => {
+    let s = v == null ? "" : (typeof v === "object" ? JSON.stringify(v) : String(v));
+    s = s.replace(/\r?\n/g, " / ");
+    if (/^[=+\-@]/.test(s)) s = "'" + s;
+    return '"' + s.replace(/"/g, '""') + '"';
+  };
+  return "sep=;\r\n" + cols.map(cell).join(";") + "\r\n"
+    + rows.map((r) => cols.map((c) => cell(r[c])).join(";")).join("\r\n");
+}
+
+type Admin = ReturnType<typeof createClient>;
+
+async function buildBackup(admin: Admin, kind: string) {
+  const zip = new JSZip();
+  const stat = { seiten: 0, assets: 0, konfig: 0, datensaetze: 0, unterlagen: 0, unterlagen_ausgelassen: 0 };
+
+  // 1) Seiten (eingebaute + selbst erstellte) + Verwaltungsseite
+  for (const p of [...PAGES, ...(await extraPages()), "admin/index.html"]) {
+    try { zip.file("seiten/" + p, (await getFile(p)).text); stat.seiten++; } catch { /* fehlt -> ueberspringen */ }
+  }
+  // 2) Assets: Stylesheet, Skripte, Bilder, Schriften
+  for (const dir of ["assets/css", "assets/js", "assets/img", "assets/fonts"]) {
+    for (const p of await listRepoDir(dir)) {
+      try { zip.file(p, await getFileBytes(p)); stat.assets++; } catch { /* ueberspringen */ }
+    }
+  }
+  // 3) Konfiguration
+  for (const p of ["menu.json", "_pages.json", "sitemap.xml", "robots.txt", "CNAME", "_config.yml", ".htaccess"]) {
+    try { zip.file("konfig/" + p, (await getFile(p)).text); stat.konfig++; } catch { /* optional */ }
+  }
+  // 4) Gespeicherte Daten – je als JSON (vollstaendig) und CSV (fuer Excel)
+  for (const t of BACKUP_TABLES) {
+    const { data } = await admin.from(t).select("*").limit(5000);
+    const rows = (data || []) as Record<string, unknown>[];
+    zip.file("daten/" + t + ".json", JSON.stringify(rows, null, 2));
+    if (rows.length) zip.file("daten/" + t + ".csv", toCsv(rows));
+    stat.datensaetze += rows.length;
+  }
+  // 5) Bewerbungsunterlagen, solange die Obergrenze nicht gerissen wird
+  let bytes = 0;
+  const fehlend: string[] = [];
+  const { data: apps } = await admin.from("devries_applications").select("id, first_name, last_name, files");
+  for (const a of ((apps || []) as Record<string, unknown>[])) {
+    for (const f of (Array.isArray(a.files) ? a.files as Record<string, unknown>[] : [])) {
+      const path = String(f.path || ""); if (!path) continue;
+      const name = String(f.name || "datei");
+      if (bytes + Number(f.size || 0) > BACKUP_MAX_FILE_BYTES) { stat.unterlagen_ausgelassen++; fehlend.push(path); continue; }
+      const dl = await admin.storage.from("bewerbungen").download(path);
+      if (dl.data) {
+        const buf = new Uint8Array(await dl.data.arrayBuffer());
+        zip.file(`unterlagen/${a.id}/${name}`, buf);
+        bytes += buf.length; stat.unterlagen++;
+      } else { fehlend.push(path); }
+    }
+  }
+  if (fehlend.length) zip.file("unterlagen/NICHT-ENTHALTEN.txt", fehlend.join("\n"));
+
+  const jetzt = new Date();
+  zip.file("INFO.txt", [
+    "Sicherung der Website de Vries",
+    "Erstellt am : " + jetzt.toLocaleString("de-DE", { timeZone: "Europe/Berlin" }),
+    "Art         : " + kind,
+    "",
+    "Inhalt",
+    "  seiten/      alle Seiten im Live-Stand (" + stat.seiten + ")",
+    "  assets/      Stylesheet, Skripte, Bilder, Schriften (" + stat.assets + ")",
+    "  konfig/      Menue, Seitenliste, Sitemap, robots.txt (" + stat.konfig + ")",
+    "  daten/       Termine, Bewerbungen, Anfragen, Einwilligungen (" + stat.datensaetze + " Datensaetze)",
+    "  unterlagen/  Bewerbungsunterlagen (" + stat.unterlagen + " Dateien"
+      + (stat.unterlagen_ausgelassen ? ", " + stat.unterlagen_ausgelassen + " wegen Groesse ausgelassen" : "") + ")",
+    "",
+    "ACHTUNG – personenbezogene Daten",
+    "Diese Sicherung enthaelt Namen, Anschriften, Kontaktdaten und Bewerbungsunterlagen.",
+    "Bitte verschluesselt aufbewahren, nicht weitergeben und nicht laenger speichern als noetig.",
+    "",
+    "Wiederherstellen",
+    "  Seiten/Assets/Konfiguration: Dateien in das Repository zurueckspielen.",
+    "  Daten: die JSON-Dateien in die jeweilige Tabelle importieren.",
+  ].join("\n"));
+
+  const content = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE", compressionOptions: { level: 6 } }) as Uint8Array;
+  const stamp = jetzt.toISOString().slice(0, 16).replace(/[:T]/g, "-");
+  return { content, filename: `devries-sicherung-${stamp}.zip`, stat };
+}
+
+// Legt die Sicherung ab und entfernt die vorherige (es bleibt nur die neueste).
+async function storeBackup(admin: Admin, kind: string) {
+  const { content, filename, stat } = await buildBackup(admin, kind);
+  const path = `${crypto.randomUUID()}/${filename}`;
+  const up = await admin.storage.from("backups").upload(path, content, { contentType: "application/zip", upsert: false });
+  if (up.error) return { error: "upload_failed" };
+
+  const { data: row, error } = await admin.from("devries_backups")
+    .insert({ filename, path, size_bytes: content.length, kind, contents: stat })
+    .select("id, created_at, filename, size_bytes, kind, contents").single();
+  if (error) { await admin.storage.from("backups").remove([path]); return { error: "db_error" }; }
+
+  // Vorherige Sicherungen entfernen – gewuenscht ist nur die jeweils neueste.
+  const { data: alt } = await admin.from("devries_backups").select("id, path").neq("id", row.id);
+  const alteIds = ((alt || []) as Record<string, unknown>[]).map((x) => String(x.id));
+  const altePfade = ((alt || []) as Record<string, unknown>[]).map((x) => String(x.path)).filter(Boolean);
+  if (altePfade.length) await admin.storage.from("backups").remove(altePfade);
+  if (alteIds.length) await admin.from("devries_backups").delete().in("id", alteIds);
+
+  return { row, entfernt: alteIds.length };
+}
+
 Deno.serve(async (req) => {
   const res = await handle(req);
   // CORS: den konkreten Origin zurückspiegeln, wenn er in der Allowlist steht (sonst Standard).
@@ -215,6 +350,29 @@ async function handle(req: Request): Promise<Response> {
   // Zweite Grenze am tatsächlichen Body: Content-Length kann fehlen (chunked) oder gefälscht sein.
   if (raw.length > 5_000_000) return json({ error: "too_large" }, 413);
   try { body = JSON.parse(raw); } catch { return json({ error: "bad_json" }, 400); }
+
+  // ---- Automatische Sicherung (zeitgesteuert, ohne Anmeldung) ----
+  // Laeuft NICHT ueber das Editor-Passwort, sondern ueber ein eigenes Geheimnis, das nur
+  // der Zeitplan kennt. Damit muss das Editor-Passwort nirgends in der Datenbank stehen.
+  // Der Zeitplan darf taeglich anfragen; gesichert wird nur, wenn die letzte Sicherung
+  // aelter als BACKUP_EVERY_DAYS ist -> ein verpasster Lauf holt sich selbst nach.
+  if (body.action === "auto-backup") {
+    if (!BACKUP_CRON_SECRET) return json({ error: "not_configured" }, 503);
+    if (typeof body.cron_secret !== "string" || !ctEq(body.cron_secret, BACKUP_CRON_SECRET)) {
+      await new Promise((r) => setTimeout(r, 600));
+      return json({ error: "unauthorized" }, 401);
+    }
+    const { data: letzte } = await admin.from("devries_backups")
+      .select("created_at").order("created_at", { ascending: false }).limit(1);
+    const zuletzt = (letzte && letzte.length) ? new Date(String(letzte[0].created_at)).getTime() : 0;
+    const alterTage = zuletzt ? (Date.now() - zuletzt) / 86400000 : 9999;
+    if (alterTage < BACKUP_EVERY_DAYS) {
+      return json({ ok: true, uebersprungen: true, alter_tage: Math.floor(alterTage) });
+    }
+    const r = await storeBackup(admin, "automatisch");
+    if ((r as Record<string, unknown>).error) return json({ error: String((r as Record<string, unknown>).error) }, 500);
+    return json({ ok: true, erstellt: true, backup: (r as Record<string, unknown>).row });
+  }
 
   // Passwort ZUERST prüfen: ein KORREKTES Passwort wird NIE ratenlimitiert -> kein Lockout des
   // Inhabers durch fremde Fehlversuche. Rate-Limit (Brute-Force-Schutz) greift NUR im Fehlerpfad:
@@ -923,6 +1081,82 @@ async function handle(req: Request): Promise<Response> {
       if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "bad_id" }, 400);
       const { error } = await admin.from("devries_bookings").delete().eq("id", id);
       return error ? json({ error: "db_error" }, 500) : json({ ok: true });
+    }
+
+    // ---- Sicherungen ----
+    if (body.action === "list-backups") {
+      const { data, error } = await admin.from("devries_backups")
+        .select("id, created_at, filename, path, size_bytes, kind, contents")
+        .order("created_at", { ascending: false }).limit(20);
+      if (error) return json({ error: "db_error" }, 500);
+      const items: Record<string, unknown>[] = [];
+      for (const b of ((data || []) as Record<string, unknown>[])) {
+        // Kurzlebiger Link (1 Stunde) – die Datei selbst bleibt privat
+        const sg = await admin.storage.from("backups").createSignedUrl(String(b.path), 60 * 60);
+        const { path: _p, ...rest } = b;
+        items.push({ ...rest, url: (sg.data && sg.data.signedUrl) || "" });
+      }
+      return json({ ok: true, items });
+    }
+
+    if (body.action === "create-backup") {
+      const r = await storeBackup(admin, "manuell");
+      if ((r as Record<string, unknown>).error) return json({ error: String((r as Record<string, unknown>).error) }, 500);
+      return json({ ok: true, backup: (r as Record<string, unknown>).row, entfernt: (r as Record<string, unknown>).entfernt });
+    }
+
+    if (body.action === "delete-backup") {
+      const id = String(body.id || "");
+      if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "bad_id" }, 400);
+      const { data: row } = await admin.from("devries_backups").select("path").eq("id", id).single();
+      if (row && row.path) await admin.storage.from("backups").remove([String(row.path)]);
+      const { error } = await admin.from("devries_backups").delete().eq("id", id);
+      return error ? json({ error: "db_error" }, 500) : json({ ok: true });
+    }
+
+    // ---- Selbsttest (spaeter entfernbar) ----
+    // Legt eine echte Sicherung an, liest sie zurueck, prueft den Inhalt und raeumt
+    // anschliessend restlos auf. Eine vorhandene Sicherung bleibt dabei unberuehrt.
+    if (body.action === "backup-selftest") {
+      const schritte: { schritt: string; ok: boolean; info: string }[] = [];
+      const add = (s: string, ok: boolean, info = "") => schritte.push({ schritt: s, ok, info });
+      let path = "";
+      try {
+        const t0 = Date.now();
+        const { content, filename, stat } = await buildBackup(admin, "test");
+        add("Sicherung erstellen", content.length > 0,
+          `${filename}, ${Math.round(content.length / 1024)} KB, ${Date.now() - t0} ms`);
+        add("Seiten enthalten", stat.seiten > 0, stat.seiten + " Seiten");
+        add("Assets enthalten", stat.assets > 0, stat.assets + " Dateien");
+        add("Daten enthalten", true, stat.datensaetze + " Datensaetze");
+
+        path = `selftest/${crypto.randomUUID()}/${filename}`;
+        const up = await admin.storage.from("backups").upload(path, content, { contentType: "application/zip", upsert: false });
+        add("In den Speicher schreiben", !up.error, up.error ? String(up.error.message) : "ok");
+
+        const dl = await admin.storage.from("backups").download(path);
+        const back = dl.data ? new Uint8Array(await dl.data.arrayBuffer()) : new Uint8Array();
+        add("Zurueckgelesen", back.length === content.length, back.length + " von " + content.length + " Bytes");
+
+        // ZIP wieder oeffnen und Pflichtdateien pruefen
+        const wieder = await JSZip.loadAsync(back);
+        const namen = Object.keys(wieder.files);
+        add("ZIP lesbar", namen.length > 0, namen.length + " Eintraege");
+        add("INFO.txt vorhanden", namen.indexOf("INFO.txt") >= 0);
+        add("Startseite vorhanden", namen.indexOf("seiten/index.html") >= 0);
+        for (const t of BACKUP_TABLES) add("daten/" + t + ".json", namen.indexOf("daten/" + t + ".json") >= 0);
+
+        const sg = await admin.storage.from("backups").createSignedUrl(path, 60);
+        add("Download-Link erzeugbar", !!(sg.data && sg.data.signedUrl));
+      } catch (e) {
+        add("Unerwarteter Fehler", false, String(e).slice(0, 200));
+      } finally {
+        if (path) {
+          const rm = await admin.storage.from("backups").remove([path]);
+          add("Testdatei wieder entfernt", !rm.error);
+        }
+      }
+      return json({ ok: schritte.every((s) => s.ok), schritte });
     }
 
     return json({ error: "bad_action" }, 400);

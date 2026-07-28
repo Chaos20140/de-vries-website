@@ -72,6 +72,14 @@
   .badge.gesichtet{background:#fff3e0;color:#a86500}
   .badge.erledigt{background:#e7f4e3;color:#3b932b}
   .detail{padding:.2rem .8rem .8rem;background:#fff;border-bottom:1px solid #f0eae2}
+  .warnbox{background:#fff6e5;border:1px solid #f0d9a8;border-radius:11px;padding:.6rem .8rem;font-size:.85rem;color:#6b5320;margin-bottom:.8rem}
+  .bkcard{border:1px solid #e4ddd4;border-radius:14px;padding:1rem;background:#fff}
+  .bkname{font-weight:700;overflow-wrap:anywhere}
+  .bkgrid{display:grid;grid-template-columns:auto 1fr;gap:.15rem .8rem;font-size:.86rem;margin:.5rem 0 .8rem}
+  .bkgrid span:nth-child(odd){color:#8a7f74}
+  .bkdl{display:inline-flex;align-items:center;gap:.4em;padding:.6em 1.2em;border-radius:999px;background:#1c1714;color:#fff;text-decoration:none;font-weight:700;font-size:.9rem}
+  .tstep{font-size:.84rem;padding:.15rem 0;overflow-wrap:anywhere}
+  .tstep.bad{color:#d7120a;font-weight:700}
   .appfile{display:inline-block;margin:.2rem .4rem .2rem 0;font-size:.88rem;color:#d7120a;text-decoration:none;font-weight:700}
   .approw{display:flex;gap:.5rem;align-items:center;margin-top:.6rem;flex-wrap:wrap}
   .approw select,.approw button{padding:.4em .7em;border:1px solid #e4ddd4;border-radius:9px;background:#fff;cursor:pointer;font:inherit}
@@ -110,6 +118,7 @@
         <button class="tile" data-view="mediathek"><span class="tic">🖼️</span><b>Mediathek</b><span class="tsub">Bilder verwalten</span></button>
         <button class="tile" data-view="seiten"><span class="tic">🗂️</span><b>Seiten &amp; Menü</b><span class="tsub">Eigene Seiten anlegen</span></button>
         <button class="tile" data-view="bearbeiten"><span class="tic">✏️</span><b>Seite bearbeiten</b><span class="tsub">Texte &amp; Bilder direkt ändern</span></button>
+        <button class="tile" data-view="sicherung"><span class="tic">💾</span><b>Sicherung</b><span class="tsub" id="cntBackup">…</span></button>
       </div>
     </div>
 
@@ -179,6 +188,19 @@
     <div class="status" id="dupStatus"></div>
 
     </div><!-- /view-seiten -->
+
+    <div class="view hidden" id="view-sicherung">
+      <button class="back" data-back>← Übersicht</button>
+      <div class="grp">Sicherung der Website</div>
+      <p class="muted" style="margin:-.2rem 0 .7rem">Eine Sicherung enthält alle Seiten, Bilder, Einstellungen sowie Termine, Bewerbungen und Anfragen. Es wird immer nur die <b>neueste</b> Sicherung aufbewahrt – eine neue ersetzt die vorherige. Automatisch wird alle 2 Monate gesichert.</p>
+      <div class="warnbox">⚠️ Die Datei enthält <b>personenbezogene Daten</b> (Namen, Anschriften, Bewerbungsunterlagen). Bitte sicher aufbewahren und nicht weitergeben.</div>
+      <div id="backupBox"><p class="muted">Wird geladen …</p></div>
+      <div class="approw" style="margin-top:.9rem">
+        <button class="btn" id="bkCreate" style="margin:0">Jetzt sichern</button>
+        <button id="bkTest">Selbsttest</button>
+      </div>
+      <div id="bkTestOut"></div>
+    </div>
 
     <div class="view hidden" id="view-mediathek">
     <button class="back" data-back>← Übersicht</button>
@@ -280,7 +302,7 @@
   }
 
   // ---- Navigation zwischen Uebersicht und den Bereichen ----
-  var VIEWS = ["home","anfragen","bewerbungen","termine","mediathek","seiten","bearbeiten"];
+  var VIEWS = ["home","anfragen","bewerbungen","termine","sicherung","mediathek","seiten","bearbeiten"];
   function showView(name){
     VIEWS.forEach(function(v){
       var el=document.getElementById("view-"+v); if(!el) return;
@@ -289,6 +311,7 @@
     if(name==="anfragen") loadContacts();
     if(name==="bewerbungen") loadApps();
     if(name==="termine") loadBookings();
+    if(name==="sicherung") loadBackups();
     window.scrollTo(0,0);
   }
   function wireNav(){
@@ -299,6 +322,7 @@
       b.onclick=function(){ showView("home"); loadCounts(); };
     });
     wireApps();
+    wireBackup();
   }
   function loadCounts(){
     callFn({action:"list-contacts"}).then(function(r){
@@ -366,6 +390,93 @@
           [["Leistung",b.service],["Status",b.status],["Telefon",b.phone],["E-Mail",b.email]], b.message, null, del));
       });
     });
+  }
+
+  // ---- Sicherungen ----
+  function mb(n){ n=Number(n)||0; return n>=1048576 ? (n/1048576).toFixed(1).replace(".",",")+" MB" : Math.round(n/1024)+" KB"; }
+  function loadBackups(){
+    var box=$("backupBox"); if(!box) return;
+    box.innerHTML="<p class='muted'>Wird geladen …</p>";
+    callFn({action:"list-backups"}).then(function(r){
+      box.innerHTML="";
+      if(!r.ok){ var e=document.createElement("p"); e.className="muted";
+        e.textContent="Konnte nicht geladen werden ("+((r.d&&r.d.error)||r.status)+")."; box.appendChild(e); return; }
+      var items=(r.d&&r.d.items)||[];
+      var c=$("cntBackup");
+      if(!items.length){
+        if(c) c.textContent="keine vorhanden";
+        var n=document.createElement("p"); n.className="muted";
+        n.textContent="Noch keine Sicherung vorhanden. Mit „Jetzt sichern“ die erste anlegen.";
+        box.appendChild(n); return;
+      }
+      var b=items[0];
+      var d=new Date(b.created_at);
+      if(c) c.textContent="vom "+d.toLocaleDateString("de-DE");
+      var card=document.createElement("div"); card.className="bkcard";
+      var nm=document.createElement("div"); nm.className="bkname"; nm.textContent=b.filename; card.appendChild(nm);
+      var g=document.createElement("div"); g.className="bkgrid";
+      var k=b.contents||{};
+      [["Erstellt", d.toLocaleDateString("de-DE")+", "+d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" Uhr"],
+       ["Art", b.kind==="automatisch"?"automatisch":"von Hand erstellt"],
+       ["Größe", mb(b.size_bytes)],
+       ["Seiten", String(k.seiten||0)],
+       ["Bilder & Dateien", String(k.assets||0)],
+       ["Datensätze", String(k.datensaetze||0)],
+       ["Unterlagen", String(k.unterlagen||0)+(k.unterlagen_ausgelassen?" ("+k.unterlagen_ausgelassen+" wegen Größe ausgelassen)":"")]
+      ].forEach(function(p){
+        var a=document.createElement("span"); a.textContent=p[0];
+        var v=document.createElement("span"); v.textContent=p[1];
+        g.appendChild(a); g.appendChild(v);
+      });
+      card.appendChild(g);
+      var row=document.createElement("div"); row.className="approw";
+      if(b.url){ var dl=document.createElement("a"); dl.className="bkdl"; dl.href=b.url;
+        dl.setAttribute("download",b.filename); dl.textContent="⬇ Herunterladen"; row.appendChild(dl); }
+      var del=document.createElement("button"); del.textContent="Löschen";
+      del.onclick=function(){
+        if(!window.confirm("Diese Sicherung endgültig löschen? Danach ist keine Sicherung mehr vorhanden.")) return;
+        callFn({action:"delete-backup",id:b.id}).then(function(x){
+          if(x.ok){ setS("Sicherung gelöscht.","ok"); loadBackups(); } else setS("Löschen fehlgeschlagen.","err"); });
+      };
+      row.appendChild(del); card.appendChild(row);
+      box.appendChild(card);
+      var hint=document.createElement("p"); hint.className="muted"; hint.style.marginTop=".5rem";
+      hint.textContent="Der Download-Link gilt aus Sicherheitsgründen 1 Stunde. Danach die Seite neu laden.";
+      box.appendChild(hint);
+    });
+  }
+  function wireBackup(){
+    var cb=$("bkCreate");
+    if(cb) cb.onclick=function(){
+      cb.disabled=true; var alt=cb.textContent; cb.textContent="Sichert … (bis zu 1 Min.)";
+      setS("Sicherung wird erstellt – bitte warten.","");
+      callFn({action:"create-backup"}).then(function(r){
+        cb.disabled=false; cb.textContent=alt;
+        if(r.ok){ setS("Sicherung erstellt."+(r.d&&r.d.entfernt?" Die vorherige wurde ersetzt.":""),"ok"); loadBackups(); }
+        else setS("Sicherung fehlgeschlagen ("+((r.d&&r.d.error)||r.status)+").","err");
+      }).catch(function(){ cb.disabled=false; cb.textContent=alt; setS("Verbindungsfehler.","err"); });
+    };
+    var tb=$("bkTest");
+    if(tb) tb.onclick=function(){
+      var out=$("bkTestOut"); out.innerHTML="";
+      tb.disabled=true; var alt=tb.textContent; tb.textContent="Prüft …";
+      callFn({action:"backup-selftest"}).then(function(r){
+        tb.disabled=false; tb.textContent=alt;
+        var box=document.createElement("div"); box.className="bkcard"; box.style.marginTop=".8rem";
+        var h=document.createElement("b");
+        h.textContent = r.ok && r.d && r.d.ok ? "Selbsttest bestanden" : "Selbsttest mit Fehlern";
+        box.appendChild(h);
+        ((r.d&&r.d.schritte)||[]).forEach(function(s){
+          var l=document.createElement("div"); l.className="tstep"+(s.ok?"":" bad");
+          l.textContent=(s.ok?"✓ ":"✗ ")+s.schritt+(s.info?" – "+s.info:"");
+          box.appendChild(l);
+        });
+        var note=document.createElement("p"); note.className="muted"; note.style.marginTop=".5rem";
+        note.textContent="Der Selbsttest legt eine Probe-Sicherung an, liest sie zurück und löscht sie wieder. Die vorhandene Sicherung bleibt unberührt.";
+        box.appendChild(note);
+        out.appendChild(box);
+      }).catch(function(){ tb.disabled=false; tb.textContent=alt; setS("Verbindungsfehler.","err"); });
+    };
   }
 
   function appCard(a){
