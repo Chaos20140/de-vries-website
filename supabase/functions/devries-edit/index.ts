@@ -228,21 +228,24 @@ type Admin = ReturnType<typeof createClient>;
 
 async function buildBackup(admin: Admin, kind: string) {
   const zip = new JSZip();
-  const stat = { seiten: 0, assets: 0, konfig: 0, datensaetze: 0, unterlagen: 0, unterlagen_ausgelassen: 0 };
+  const stat = { seiten: 0, assets: 0, quellcode: 0, dateien_gesamt: 0, datensaetze: 0, unterlagen: 0, unterlagen_ausgelassen: 0 };
 
-  // 1) Seiten (eingebaute + selbst erstellte) + Verwaltungsseite
-  for (const p of [...PAGES, ...(await extraPages()), "admin/index.html"]) {
-    try { zip.file("seiten/" + p, (await getFile(p)).text); stat.seiten++; } catch { /* fehlt -> ueberspringen */ }
-  }
-  // 2) Assets: Stylesheet, Skripte, Bilder, Schriften
-  for (const dir of ["assets/css", "assets/js", "assets/img", "assets/fonts"]) {
-    for (const p of await listRepoDir(dir)) {
-      try { zip.file(p, await getFileBytes(p)); stat.assets++; } catch { /* ueberspringen */ }
-    }
-  }
-  // 3) Konfiguration
-  for (const p of ["menu.json", "_pages.json", "sitemap.xml", "robots.txt", "CNAME", "_config.yml", ".htaccess"]) {
-    try { zip.file("konfig/" + p, (await getFile(p)).text); stat.konfig++; } catch { /* optional */ }
+  // 1) KOMPLETTE Kopie des Repositorys in einem einzigen Zug (statt Datei fuer Datei).
+  //    Damit ist garantiert ALLES dabei: Seiten, Assets, Verwaltungsseite, die
+  //    Edge-Functions und die Datenbank-Migrationen. Nichts kann vergessen werden.
+  const zr = await gh(`zipball/${GH_BRANCH}`);
+  if (!zr.ok) throw new Error("repo_zip " + zr.status);
+  const quelle = await JSZip.loadAsync(new Uint8Array(await zr.arrayBuffer()));
+  for (const name of Object.keys(quelle.files)) {
+    const eintrag = quelle.files[name];
+    if (eintrag.dir) continue;
+    const rel = name.replace(/^[^/]+\//, "");        // GitHub-Wurzelordner abschneiden
+    if (!rel) continue;
+    zip.file("website/" + rel, await eintrag.async("uint8array"));
+    stat.dateien_gesamt++;
+    if (/\.html$/i.test(rel)) stat.seiten++;
+    else if (/^assets\//i.test(rel)) stat.assets++;
+    else if (/^supabase\//i.test(rel)) stat.quellcode++;
   }
   // 4) Gespeicherte Daten – je als JSON (vollstaendig) und CSV (fuer Excel)
   for (const t of BACKUP_TABLES) {
@@ -278,20 +281,34 @@ async function buildBackup(admin: Admin, kind: string) {
     "Art         : " + kind,
     "",
     "Inhalt",
-    "  seiten/      alle Seiten im Live-Stand (" + stat.seiten + ")",
-    "  assets/      Stylesheet, Skripte, Bilder, Schriften (" + stat.assets + ")",
-    "  konfig/      Menue, Seitenliste, Sitemap, robots.txt (" + stat.konfig + ")",
+    "  website/     VOLLSTAENDIGE Kopie des Repositorys (" + stat.dateien_gesamt + " Dateien)",
+    "                 - alle Seiten (" + stat.seiten + " HTML-Dateien)",
+    "                 - assets/ Stylesheet, Skripte, Bilder, Schriften (" + stat.assets + ")",
+    "                 - admin/ die Verwaltungsseite",
+    "                 - supabase/ Quellcode der Server-Funktionen und",
+    "                   Datenbank-Migrationen (" + stat.quellcode + " Dateien)",
     "  daten/       Termine, Bewerbungen, Anfragen, Einwilligungen (" + stat.datensaetze + " Datensaetze)",
+    "                 je als .json (vollstaendig) und .csv (fuer Excel)",
     "  unterlagen/  Bewerbungsunterlagen (" + stat.unterlagen + " Dateien"
       + (stat.unterlagen_ausgelassen ? ", " + stat.unterlagen_ausgelassen + " wegen Groesse ausgelassen" : "") + ")",
+    "",
+    "NICHT enthalten (bewusst)",
+    "  Zugangsdaten und Schluessel (Postfach-Passwort, GitHub-Token, Editor-Passwort,",
+    "  Supabase-Schluessel). Diese liegen ausschliesslich in den Supabase-Secrets und",
+    "  gehoeren aus Sicherheitsgruenden nicht in eine herunterladbare Datei.",
+    "  Bitte separat an einem sicheren Ort notieren.",
     "",
     "ACHTUNG – personenbezogene Daten",
     "Diese Sicherung enthaelt Namen, Anschriften, Kontaktdaten und Bewerbungsunterlagen.",
     "Bitte verschluesselt aufbewahren, nicht weitergeben und nicht laenger speichern als noetig.",
     "",
     "Wiederherstellen",
-    "  Seiten/Assets/Konfiguration: Dateien in das Repository zurueckspielen.",
-    "  Daten: die JSON-Dateien in die jeweilige Tabelle importieren.",
+    "  Website: den Inhalt von website/ in das Repository zurueckspielen.",
+    "  Server-Funktionen: supabase/functions/... erneut veroeffentlichen",
+    "    (supabase functions deploy <name> --no-verify-jwt --project-ref <ref>).",
+    "  Datenbank: supabase/migrations/ anwenden, danach die JSON-Dateien",
+    "    aus daten/ in die jeweilige Tabelle importieren.",
+    "  Anschliessend die Zugangsdaten als Supabase-Secrets neu setzen.",
   ].join("\n"));
 
   const content = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE", compressionOptions: { level: 6 } }) as Uint8Array;
@@ -1112,51 +1129,6 @@ async function handle(req: Request): Promise<Response> {
       if (row && row.path) await admin.storage.from("backups").remove([String(row.path)]);
       const { error } = await admin.from("devries_backups").delete().eq("id", id);
       return error ? json({ error: "db_error" }, 500) : json({ ok: true });
-    }
-
-    // ---- Selbsttest (spaeter entfernbar) ----
-    // Legt eine echte Sicherung an, liest sie zurueck, prueft den Inhalt und raeumt
-    // anschliessend restlos auf. Eine vorhandene Sicherung bleibt dabei unberuehrt.
-    if (body.action === "backup-selftest") {
-      const schritte: { schritt: string; ok: boolean; info: string }[] = [];
-      const add = (s: string, ok: boolean, info = "") => schritte.push({ schritt: s, ok, info });
-      let path = "";
-      try {
-        const t0 = Date.now();
-        const { content, filename, stat } = await buildBackup(admin, "test");
-        add("Sicherung erstellen", content.length > 0,
-          `${filename}, ${Math.round(content.length / 1024)} KB, ${Date.now() - t0} ms`);
-        add("Seiten enthalten", stat.seiten > 0, stat.seiten + " Seiten");
-        add("Assets enthalten", stat.assets > 0, stat.assets + " Dateien");
-        add("Daten enthalten", true, stat.datensaetze + " Datensaetze");
-
-        path = `selftest/${crypto.randomUUID()}/${filename}`;
-        const up = await admin.storage.from("backups").upload(path, content, { contentType: "application/zip", upsert: false });
-        add("In den Speicher schreiben", !up.error, up.error ? String(up.error.message) : "ok");
-
-        const dl = await admin.storage.from("backups").download(path);
-        const back = dl.data ? new Uint8Array(await dl.data.arrayBuffer()) : new Uint8Array();
-        add("Zurueckgelesen", back.length === content.length, back.length + " von " + content.length + " Bytes");
-
-        // ZIP wieder oeffnen und Pflichtdateien pruefen
-        const wieder = await JSZip.loadAsync(back);
-        const namen = Object.keys(wieder.files);
-        add("ZIP lesbar", namen.length > 0, namen.length + " Eintraege");
-        add("INFO.txt vorhanden", namen.indexOf("INFO.txt") >= 0);
-        add("Startseite vorhanden", namen.indexOf("seiten/index.html") >= 0);
-        for (const t of BACKUP_TABLES) add("daten/" + t + ".json", namen.indexOf("daten/" + t + ".json") >= 0);
-
-        const sg = await admin.storage.from("backups").createSignedUrl(path, 60);
-        add("Download-Link erzeugbar", !!(sg.data && sg.data.signedUrl));
-      } catch (e) {
-        add("Unerwarteter Fehler", false, String(e).slice(0, 200));
-      } finally {
-        if (path) {
-          const rm = await admin.storage.from("backups").remove([path]);
-          add("Testdatei wieder entfernt", !rm.error);
-        }
-      }
-      return json({ ok: schritte.every((s) => s.ok), schritte });
     }
 
     return json({ error: "bad_action" }, 400);

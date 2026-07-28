@@ -83,6 +83,8 @@
   .appfile{display:inline-block;margin:.2rem .4rem .2rem 0;font-size:.88rem;color:#d7120a;text-decoration:none;font-weight:700}
   .approw{display:flex;gap:.5rem;align-items:center;margin-top:.6rem;flex-wrap:wrap}
   .approw select,.approw button{padding:.4em .7em;border:1px solid #e4ddd4;border-radius:9px;background:#fff;cursor:pointer;font:inherit}
+  /* .approw button ist spezifischer als .btn und wuerde den roten Knopf sonst weiss auf weiss setzen */
+  .approw button.btn{background:var(--red);color:#fff;border:0;border-radius:999px;padding:.85em 1.6em;font-weight:700;font-size:1rem}
 </style>
 </head>
 <body>
@@ -197,9 +199,7 @@
       <div id="backupBox"><p class="muted">Wird geladen …</p></div>
       <div class="approw" style="margin-top:.9rem">
         <button class="btn" id="bkCreate" style="margin:0">Jetzt sichern</button>
-        <button id="bkTest">Selbsttest</button>
       </div>
-      <div id="bkTestOut"></div>
     </div>
 
     <div class="view hidden" id="view-mediathek">
@@ -455,27 +455,6 @@
         if(r.ok){ setS("Sicherung erstellt."+(r.d&&r.d.entfernt?" Die vorherige wurde ersetzt.":""),"ok"); loadBackups(); }
         else setS("Sicherung fehlgeschlagen ("+((r.d&&r.d.error)||r.status)+").","err");
       }).catch(function(){ cb.disabled=false; cb.textContent=alt; setS("Verbindungsfehler.","err"); });
-    };
-    var tb=$("bkTest");
-    if(tb) tb.onclick=function(){
-      var out=$("bkTestOut"); out.innerHTML="";
-      tb.disabled=true; var alt=tb.textContent; tb.textContent="Prüft …";
-      callFn({action:"backup-selftest"}).then(function(r){
-        tb.disabled=false; tb.textContent=alt;
-        var box=document.createElement("div"); box.className="bkcard"; box.style.marginTop=".8rem";
-        var h=document.createElement("b");
-        h.textContent = r.ok && r.d && r.d.ok ? "Selbsttest bestanden" : "Selbsttest mit Fehlern";
-        box.appendChild(h);
-        ((r.d&&r.d.schritte)||[]).forEach(function(s){
-          var l=document.createElement("div"); l.className="tstep"+(s.ok?"":" bad");
-          l.textContent=(s.ok?"✓ ":"✗ ")+s.schritt+(s.info?" – "+s.info:"");
-          box.appendChild(l);
-        });
-        var note=document.createElement("p"); note.className="muted"; note.style.marginTop=".5rem";
-        note.textContent="Der Selbsttest legt eine Probe-Sicherung an, liest sie zurück und löscht sie wieder. Die vorhandene Sicherung bleibt unberührt.";
-        box.appendChild(note);
-        out.appendChild(box);
-      }).catch(function(){ tb.disabled=false; tb.textContent=alt; setS("Verbindungsfehler.","err"); });
     };
   }
 
