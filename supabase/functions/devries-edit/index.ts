@@ -228,7 +228,7 @@ type Admin = ReturnType<typeof createClient>;
 
 async function buildBackup(admin: Admin, kind: string) {
   const zip = new JSZip();
-  const stat = { seiten: 0, assets: 0, quellcode: 0, dateien_gesamt: 0, datensaetze: 0, unterlagen: 0, unterlagen_ausgelassen: 0 };
+  const stat = { seiten: 0, assets: 0, quellcode: 0, dateien_gesamt: 0, verlauf: 0, zusatz: 0, datensaetze: 0, unterlagen: 0, unterlagen_ausgelassen: 0 };
 
   // 1) KOMPLETTE Kopie des Repositorys in einem einzigen Zug (statt Datei fuer Datei).
   //    Damit ist garantiert ALLES dabei: Seiten, Assets, Verwaltungsseite, die
@@ -247,6 +247,44 @@ async function buildBackup(admin: Admin, kind: string) {
     else if (/^assets\//i.test(rel)) stat.assets++;
     else if (/^supabase\//i.test(rel)) stat.quellcode++;
   }
+  // 3b) Versionsgeschichte: der .git-Ordner selbst laesst sich ueber die API nicht holen
+  //     (er liegt vollstaendig auf GitHub). Statt der Rohdaten wird die komplette
+  //     Commit-Liste als lesbare Datei mitgesichert.
+  try {
+    const zeilen: string[] = [];
+    for (let seite = 1; seite <= 10; seite++) {
+      const hr = await gh(`commits?sha=${GH_BRANCH}&per_page=100&page=${seite}`);
+      if (!hr.ok) break;
+      const cs = await hr.json();
+      if (!Array.isArray(cs) || !cs.length) break;
+      for (const c of cs) {
+        const d = c.commit && c.commit.author ? String(c.commit.author.date).slice(0, 16).replace("T", " ") : "";
+        const wer = c.commit && c.commit.author ? String(c.commit.author.name) : "";
+        const txt = c.commit ? String(c.commit.message).split("\n")[0] : "";
+        zeilen.push(`${d}  ${String(c.sha).slice(0, 8)}  ${wer}  ${txt}`);
+      }
+      if (cs.length < 100) break;
+    }
+    if (zeilen.length) {
+      zip.file("versionsgeschichte.txt",
+        "Aenderungsverlauf der Website (neueste zuerst) – " + zeilen.length + " Eintraege\n"
+        + "Die vollstaendige Versionsgeschichte liegt im GitHub-Repository " + GH_REPO + ".\n\n"
+        + zeilen.join("\n"));
+      stat.verlauf = zeilen.length;
+    }
+  } catch { /* nicht kritisch */ }
+
+  // 3c) Zusatzmaterial, das nicht im Repository liegt (z. B. Arbeitsunterlagen).
+  //     Wird ueber den privaten Bucket "backups" unter extras/ gepflegt und hier mitgenommen.
+  try {
+    const { data: ex } = await admin.storage.from("backups").list("extras", { limit: 500 });
+    for (const f of ((ex || []) as Record<string, unknown>[])) {
+      const n = String(f.name || ""); if (!n || n === ".emptyFolderPlaceholder") continue;
+      const dl = await admin.storage.from("backups").download("extras/" + n);
+      if (dl.data) { zip.file("zusatz/" + n, new Uint8Array(await dl.data.arrayBuffer())); stat.zusatz++; }
+    }
+  } catch { /* optional */ }
+
   // 4) Gespeicherte Daten – je als JSON (vollstaendig) und CSV (fuer Excel)
   for (const t of BACKUP_TABLES) {
     const { data } = await admin.from(t).select("*").limit(5000);
@@ -287,6 +325,8 @@ async function buildBackup(admin: Admin, kind: string) {
     "                 - admin/ die Verwaltungsseite",
     "                 - supabase/ Quellcode der Server-Funktionen und",
     "                   Datenbank-Migrationen (" + stat.quellcode + " Dateien)",
+    "  versionsgeschichte.txt   kompletter Aenderungsverlauf (" + stat.verlauf + " Eintraege)",
+    "  zusatz/      Arbeitsunterlagen ausserhalb des Repositorys (" + stat.zusatz + " Dateien)",
     "  daten/       Termine, Bewerbungen, Anfragen, Einwilligungen (" + stat.datensaetze + " Datensaetze)",
     "                 je als .json (vollstaendig) und .csv (fuer Excel)",
     "  unterlagen/  Bewerbungsunterlagen (" + stat.unterlagen + " Dateien"
