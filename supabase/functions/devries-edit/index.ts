@@ -85,7 +85,7 @@ const HOME_FIELDS: Record<string, number> = {
 };
 // Whitelist: ersetzbare Bild-Slots -> feste Pfade (keine beliebigen Dateien!)
 const IMG_SLOTS: Record<string, string> = {
-  "hero": "assets/img/senioren-zuhause.jpg",
+  "hero": "assets/img/senioren-hero.jpg",
   "senioren-zuhause": "assets/img/senioren-zuhause.jpg",
   "senioren-familie": "assets/img/senioren-familie.jpg",
   "senioren-pflege": "assets/img/senioren-pflege.jpg",
