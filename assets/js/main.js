@@ -474,10 +474,18 @@
     calPrev.addEventListener("click", function () { view.setMonth(view.getMonth() - 1); renderCal(); });
     calNext.addEventListener("click", function () { view.setMonth(view.getMonth() + 1); renderCal(); });
 
+    // Bei "Sonstiges" ist ohne Beschreibung unklar, worum es geht -> Nachricht wird Pflicht
+    var msgField = form.message, msgLabel = document.querySelector('label[for="bf-msg"]');
+    var MSG_PH = msgField ? msgField.getAttribute("placeholder") : "", MSG_LBL = msgLabel ? msgLabel.textContent : "";
+    function syncMsgHint() {
+      var other = form.service.value === "Sonstiges";
+      if (msgField) msgField.setAttribute("placeholder", other ? "Bitte beschreiben Sie kurz Ihr Anliegen." : MSG_PH);
+      if (msgLabel) msgLabel.textContent = other ? "Ihr Anliegen *" : MSG_LBL;
+    }
     $$(".chip[data-service]").forEach(function (c) {
       c.addEventListener("click", function () {
         $$(".chip[data-service]").forEach(function (x) { x.classList.remove("is-active"); });
-        c.classList.add("is-active"); form.service.value = c.getAttribute("data-service"); updateSummary();
+        c.classList.add("is-active"); form.service.value = c.getAttribute("data-service"); updateSummary(); syncMsgHint();
       });
     });
     $$(".slot[data-time]").forEach(function (s) {
@@ -529,6 +537,7 @@
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail("Bitte geben Sie eine gültige E-Mail-Adresse an.");
       if (form.consent && !form.consent.checked) return fail("Bitte stimmen Sie der Datenschutzerklärung zu.");
       var msg = form.message ? form.message.value.trim() : "";
+      if (form.service.value === "Sonstiges" && !msg) return fail("Bitte beschreiben Sie kurz Ihr Anliegen.");
 
       // --- mit Backend: speichern + Inhaber benachrichtigen ---
       if (backendOn) {
@@ -547,7 +556,7 @@
             ok("Vielen Dank! Ihre Terminanfrage ist eingegangen – wir bestätigen sie schnellstmöglich.");
             $$(".chip[data-service],.slot[data-time]").forEach(function (x) { x.classList.remove("is-active"); });
             form.reset(); form.service.value = ""; form.date.value = ""; form.time.value = ""; selISO = "";
-            updateSummary(); renderCal(); syncConsent();
+            updateSummary(); renderCal(); syncConsent(); syncMsgHint();
           } else if (res.s === 409) {
             fail("Dieser Termin ist leider nicht mehr verfügbar. Bitte wählen Sie einen anderen freien Termin.");
           } else {
