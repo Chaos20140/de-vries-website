@@ -25,6 +25,15 @@ const FN_BASE        = `${SUPABASE_URL}/functions/v1/devries-booking`; // fuer d
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
 
 const SLOTS = ["08:00","09:00","10:00","11:00","12:00","13:00","14:00","15:00"];
+
+// Eine Woche Vorlauf: frühestes buchbares Datum = heute (deutsche Zeit) + 7 Tage, als YYYY-MM-DD.
+const LEAD_DAYS = 7;
+function minBookingDate(): string {
+  const todayDE = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date()); // 2026-11-04
+  const d = new Date(todayDE + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + LEAD_DAYS);
+  return d.toISOString().slice(0, 10);
+}
 const MONTHS = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
 const WD = ["So","Mo","Di","Mi","Do","Fr","Sa"];
 
@@ -361,7 +370,7 @@ async function handle(req: Request): Promise<Response> {
     const fields: string[] = [];
     if (!service || service.length > 120) fields.push("service");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateISO)) fields.push("date");
-    else if (dateISO < new Date().toISOString().slice(0, 10)) fields.push("date"); // keine Termine in der Vergangenheit
+    else if (dateISO < minBookingDate()) fields.push("date"); // eine Woche Vorlauf
     if (SLOTS.indexOf(time) < 0) fields.push("time");
     if (!name || name.length > 120) fields.push("name");
     if (!phone || phone.length > 60) fields.push("phone");

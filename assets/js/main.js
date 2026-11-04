@@ -436,7 +436,10 @@
     var sumService = $("#sumService"), sumDate = $("#sumDate"), sumTime = $("#sumTime");
     var status = $("#bookingStatus");
     var today = new Date(); today.setHours(0, 0, 0, 0);
-    var view = new Date(today.getFullYear(), today.getMonth(), 1);
+    // Eine Woche Vorlauf (Wunsch de Vries): frühestens heute + 7 Tage buchbar. Der Server prüft dasselbe.
+    var LEAD_DAYS = 7;
+    var minDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + LEAD_DAYS);
+    var view = new Date(minDay.getFullYear(), minDay.getMonth(), 1);
     var selISO = "";
     var cfg = window.DV_BOOKING || {};
     var backendOn = !!(cfg.url && cfg.anonKey && cfg.url.indexOf("DEIN-") < 0 && cfg.anonKey.indexOf("DEIN-") < 0);
@@ -448,7 +451,7 @@
 
     function renderCal() {
       calTitle.textContent = MONTHS[view.getMonth()] + " " + view.getFullYear();
-      calPrev.disabled = (view.getFullYear() === today.getFullYear() && view.getMonth() === today.getMonth());
+      calPrev.disabled = (view.getFullYear() === minDay.getFullYear() && view.getMonth() === minDay.getMonth());
       calGrid.innerHTML = "";
       WD.forEach(function (w) { var el = document.createElement("div"); el.className = "cal__wd"; el.textContent = w; calGrid.appendChild(el); });
       var first = new Date(view.getFullYear(), view.getMonth(), 1);
@@ -459,7 +462,7 @@
         var date = new Date(view.getFullYear(), view.getMonth(), d);
         var btn = document.createElement("button");
         btn.type = "button"; btn.className = "cal__day"; btn.textContent = d;
-        if (date.getDay() === 0 || date.getDay() === 6 || date < today) btn.disabled = true;
+        if (date.getDay() === 0 || date.getDay() === 6 || date < minDay) btn.disabled = true;
         if (iso(date) === iso(today)) btn.classList.add("is-today");
         if (selISO && iso(date) === selISO) btn.classList.add("is-selected");
         (function (date) {
@@ -557,6 +560,8 @@
             $$(".chip[data-service],.slot[data-time]").forEach(function (x) { x.classList.remove("is-active"); });
             form.reset(); form.service.value = ""; form.date.value = ""; form.time.value = ""; selISO = "";
             updateSummary(); renderCal(); syncConsent(); syncMsgHint();
+          } else if (res.s === 422 && res.d && res.d.fields && res.d.fields.indexOf("date") > -1) {
+            fail("Termine sind frühestens eine Woche im Voraus buchbar. Bitte wählen Sie ein späteres Datum.");
           } else if (res.s === 409) {
             fail("Dieser Termin ist leider nicht mehr verfügbar. Bitte wählen Sie einen anderen freien Termin.");
           } else {
