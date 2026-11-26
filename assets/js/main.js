@@ -72,8 +72,16 @@
   /* ---------- split words for .reveal-words ---------- */
   if (!reduce) {
     $$(".reveal-words").forEach(function (el) {
+      // Per DOM statt innerHTML aufbauen: die Ueberschriften sind im Editor bearbeitbar,
+      // ihr Text darf deshalb nie als HTML interpretiert werden.
       var words = el.textContent.trim().split(/\s+/);
-      el.innerHTML = words.map(function (w) { return '<span class="word"><span>' + w + "</span></span>"; }).join(" ");
+      el.textContent = "";
+      words.forEach(function (w, i) {
+        if (i) el.appendChild(document.createTextNode(" "));
+        var outer = document.createElement("span"), inner = document.createElement("span");
+        outer.className = "word"; inner.textContent = w;
+        outer.appendChild(inner); el.appendChild(outer);
+      });
     });
   }
 
