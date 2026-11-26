@@ -835,10 +835,11 @@ async function handle(req: Request): Promise<Response> {
         for (const col of OCOLS) {
           const arr = order[col];
           if (!Array.isArray(arr) || !arr.length) continue;
-          const re = new RegExp('(<h4[^>]*data-eds="lbl-foot-' + col + '"[^>]*>[\\s\\S]*?</h4>)([\\s\\S]*?)(<div[^>]*data-foot-zone="' + col + '")');
+          // Ueberschrift ist seit dem Lighthouse-Umbau h3 (frueher h4) -> beide erkennen
+          const re = new RegExp('(<(h[34])[^>]*data-eds="lbl-foot-' + col + '"[^>]*>[\\s\\S]*?</\\2>)([\\s\\S]*?)(<div[^>]*data-foot-zone="' + col + '")');
           const m = re.exec(h);
           if (!m) continue;
-          const anchors = m[2].match(/<a\b[\s\S]*?<\/a>/g) || [];
+          const anchors = m[3].match(/<a\b[\s\S]*?<\/a>/g) || [];
           if (!anchors.length) continue;
           const keyOf = (a: string) => { const km = /data-eds="([a-z0-9-]+)"/.exec(a); return km ? km[1] : ""; };
           const byKey: Record<string, string> = {};
@@ -848,7 +849,7 @@ async function handle(req: Request): Promise<Response> {
           for (const k of arr) if (byKey[k] && !used.has(k)) { out += "\n        " + byKey[k]; used.add(k); }
           // Nicht genannte Links hinten anhaengen -> es kann NIE einer verloren gehen
           for (const a of anchors) { const k = keyOf(a); if (!k || !used.has(k)) { out += "\n        " + a; if (k) used.add(k); } }
-          const rebuilt = m[1] + out + "\n        " + m[3];
+          const rebuilt = m[1] + out + "\n        " + m[4];
           const nh = h.replace(re, () => rebuilt); // Funktion -> $-Zeichen im Inhalt sind ungefaehrlich
           if (nh !== h) { h = nh; ch = true; }
         }

@@ -613,7 +613,7 @@
       if (!Array.isArray(list) || !list.length) return;
       var ul = document.querySelector(".nav__links");
       var mob = document.querySelector(".mobile-nav__body");
-      var footH = document.querySelector('.footer__col h4[data-eds="lbl-foot-informationen"]');
+      var footH = document.querySelector('.footer__col [data-eds="lbl-foot-informationen"]'); // h3 (frueher h4)
       var foot = footH ? footH.parentNode : null;
       list.forEach(function (p, ix) {
         if (!p || typeof p.file !== "string" || !/^[a-z][a-z0-9-]{1,38}\.html$/.test(p.file)) return;
@@ -1692,7 +1692,7 @@
     ["Menü-Dropdown", ["lbl-uebersicht", "Übersicht"], ["lbl-entlastung", "Entlastungsbetrag"], ["lbl-pflege", "Pflegesachleistungen"]],
     ["Buttons", ["lbl-termin", "Termin buchen"]],
     ["Footer-Überschriften", ["lbl-foot-leistungen", "Leistungen"], ["lbl-foot-informationen", "Informationen"], ["lbl-foot-kontakt", "Kontakt"]],
-    ["Footer-Links", ["lbl-galabau", "de Vries GaLa-Bau"], ["lbl-impressum", "Impressum"], ["lbl-datenschutz", "Datenschutz"], ["lbl-kontaktformular", "Kontaktformular"]],
+    ["Footer-Links", ["lbl-galabau", "de Vries GaLa-Bau"], ["lbl-impressum", "Impressum"], ["lbl-datenschutz", "Datenschutz"], ["lbl-kontaktformular", "Kontaktformular"], ["lbl-instagram", "Instagram"]],
     ["Menü-Gruppen (mobil)", ["lbl-grp-leistungen", "Gruppe: Leistungen"], ["lbl-grp-mehr", "Gruppe: Mehr"]],
     ["Footer-Adresse & Öffnungszeiten", ["foot-addr-street", "Straße & Hausnr."], ["foot-addr-city", "PLZ & Ort"], ["foot-hours-label", "Überschrift (z. B. Öffnungszeiten)"], ["foot-hours-days", "Tage (z. B. Montag – Freitag)"], ["foot-hours-time", "Uhrzeit (z. B. 8:00 bis 16:00 Uhr)"]],
     ["Kontaktdaten (auf allen Seiten)", ["contact-phone", "Telefon (ändert Anzeige + Anruf-Link)"], ["contact-email", "E-Mail (ändert Anzeige + Mail-Link)"]],
