@@ -197,8 +197,13 @@ em { font-style: italic; }
 .topbar a { transition: color var(--t-fast); display: inline-flex; align-items: center; gap: 0.45em; }
 .topbar a:hover { color: #fff; }
 .topbar__contact { display: flex; gap: 1.6rem; flex-wrap: wrap; font-weight: 700; }
-.topbar__social { display: flex; gap: 1rem; }
-.topbar__social a:hover { color: var(--red); }
+/* Social oben nur auf dem Handy (ab 561 px sitzen sie in der Menueleiste), dort in Markenfarben */
+.topbar__social { display: none; gap: 0.1rem; }
+.topbar__soc { width: 32px; height: 32px; justify-content: center; border-radius: 50%; }
+.topbar__soc--fb { color: var(--fb); }
+.topbar__soc--ig { color: var(--ig); }
+.topbar .topbar__soc:hover { color: #fff; background: rgba(255,255,255,0.08); }
+@media (max-width: 560px){ .topbar__social { display: flex; } .topbar__inner { padding-block: 0.2rem; } }
 @media (max-width: 680px){
   /* Beschriftungen IN den Links nur optisch ausblenden, nicht entfernen: sonst bestehen
      Telefon-/Mail-Link mobil nur aus einem Symbol und haben fuer Screenreader keinen Namen. */
@@ -308,6 +313,41 @@ em { font-style: italic; }
   .nav__links, .nav__cta.nav__cta--desktop { display: none; }
   .nav__burger { display: flex; }
 }
+
+/* ---------- 5b. SOCIAL (Facebook / Instagram) ---------- */
+/* Markenfarben, damit beide Profile sofort erkennbar sind. Reine Links: es wird nichts von Meta geladen. */
+:root { --fb: #0866ff; --ig: #e1306c; --ig-grad: linear-gradient(135deg, #feda75 -20%, #fa7e1e 8%, #d62976 48%, #962fbf 78%, #4f5bd5 105%); }
+.soc { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: 50%; background: var(--white); border: 1px solid var(--line); box-shadow: 0 6px 16px -10px rgba(28,23,20,0.35); transition: background var(--t-fast), color var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast), transform var(--t-fast); }
+.soc svg { display: block; width: 18px; height: 18px; }
+.soc--fb { color: var(--fb); }
+.soc--ig { color: var(--ig); }
+.soc:hover, .soc:focus-visible { color: #fff; border-color: transparent; transform: translateY(-2px); }
+.soc--fb:hover, .soc--fb:focus-visible { background: var(--fb); box-shadow: 0 10px 22px -10px rgba(8,102,255,0.6); }
+.soc--ig:hover, .soc--ig:focus-visible { background: var(--ig-grad); box-shadow: 0 10px 22px -10px rgba(214,41,118,0.6); }
+/* In der Menueleiste: direkt hinter den Menuepunkten, mit feiner Trennlinie (wie bei de Vries GaLa-Bau) */
+.nav__inner > nav { display: flex; align-items: center; }
+.nav__social { display: flex; align-items: center; gap: 0.5rem; margin-left: clamp(0.8rem, 0.3rem + 0.8vw, 1.3rem); }
+.nav__social::before { content: ""; width: 1px; height: 22px; margin-right: clamp(0.3rem, 0.1rem + 0.4vw, 0.6rem); background: var(--line-strong); }
+@media (max-width: 1280px){
+  .nav__inner > nav { margin-left: auto; }   /* Knoepfe rechts neben den Menue-Knopf */
+  .nav__social { margin-left: 0; }
+  .nav__social::before { display: none; }
+}
+@media (max-width: 560px){ .nav__social { display: none; } }   /* Handy: im Menue + oben in der Leiste */
+/* Volle Menueleiste zwischen 1281 px und 90em: dort ist kein Puffer fuer groessere Schrift oder
+   im Editor ergaenzte Menuepunkte -> Social in die obere Leiste. em waechst mit der Schrifteinstellung. */
+@media (min-width: 1281px) and (max-width: 89.99em){
+  .nav__social { display: none; }
+  .topbar__social { display: flex; }
+  .topbar__inner { padding-block: 0.3rem; }
+}
+/* Handy-Menue: beschriftete Knoepfe in Markenfarben */
+.mnav__social { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.mnav__soc { display: inline-flex; align-items: center; justify-content: center; gap: 0.55rem; min-height: 48px; padding-inline: 0.8rem; border-radius: 999px; color: #fff; font-weight: 700; font-size: 0.95rem; transition: transform var(--t-fast), box-shadow var(--t-fast); }
+.mnav__soc svg { flex: none; width: 18px; height: 18px; }
+.mnav__soc--fb { background: var(--fb); box-shadow: 0 10px 22px -12px rgba(8,102,255,0.75); }
+.mnav__soc--ig { background: linear-gradient(100deg, #f77737 -40%, #d62976 20%, #c13584 55%, #833ab4 100%); box-shadow: 0 10px 22px -12px rgba(214,41,118,0.75); }
+.mnav__soc:active { transform: scale(0.97); }
 
 /* ---------- 6. HERO ---------- */
 .hero { position: relative; padding-top: clamp(2.5rem, 1rem + 5vw, 5rem); padding-bottom: clamp(2rem,1rem + 3vw,4rem); overflow: clip; }
@@ -476,7 +516,7 @@ em { font-style: italic; }
 .ig-card__name { font-family: var(--display); font-size: 1.35rem; line-height: 1.1; }
 .ig-card__handle { font-weight: 700; font-size: 0.95rem; color: var(--red); overflow-wrap: anywhere; }
 .ig-card__meta { font-size: 0.88rem; color: var(--muted); }
-.ig-card__glyph { position: absolute; top: 1.1rem; right: 1.1rem; width: 22px; height: 22px; color: var(--red); opacity: 0.55; }
+.ig-card__glyph { position: absolute; top: 1.1rem; right: 1.1rem; width: 22px; height: 22px; color: var(--ig); opacity: 0.9; }
 @media (max-width: 820px){ .ig__inner { grid-template-columns: 1fr; } }
 
 /* ---------- 14. TABLES (Pflegegrad) ---------- */
@@ -517,6 +557,8 @@ em { font-style: italic; }
 .info-item { display: flex; gap: 1rem; align-items: flex-start; }
 .info-item__icon { width: 44px; height: 44px; flex:none; border-radius: 12px; background: var(--red-soft); color: var(--red); display:grid; place-items:center; }
 .info-item__icon svg { width: 22px; height: 22px; }
+.info-item__icon--fb { background: var(--fb); color: #fff; }
+.info-item__icon--ig { background: var(--ig-grad); color: #fff; }
 .info-item h4 { font-size: 1.05rem; margin-bottom: 0.2rem; }
 .info-item p, .info-item a { font-size: 0.96rem; color: var(--ink-2); }
 .info-item a:hover { color: var(--red); }
@@ -569,10 +611,13 @@ em { font-style: italic; }
 .footer__col a, .footer__col p { display: block; color: rgba(250,246,240,0.7); font-size: 0.95rem; margin-bottom: 0.85rem; transition: color var(--t-fast); }
 .footer h4, .footer h3 { margin-bottom: 1.5rem; }
 .footer__col a:hover { color: #ff6f63; }
-.footer__social { display:flex; gap: 0.7rem; margin-top: 0.4rem; }
-.footer__social a { width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.16); display:grid; place-items:center; margin: 0; transition: background var(--t), border-color var(--t), transform var(--t); }
-.footer__social a:hover { background: var(--red); border-color: var(--red); transform: translateY(-3px); }
-.footer__social svg { width: 18px; height: 18px; }
+.footer__social { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.4rem; }
+.footer__social a { display: inline-flex; align-items: center; gap: 0.6rem; margin: 0; padding: 0.3rem 1.05rem 0.3rem 0.3rem; border-radius: 999px; border: 1px solid rgba(255,255,255,0.16); color: var(--paper); font-size: 0.9rem; font-weight: 600; transition: background var(--t-fast), border-color var(--t-fast), transform var(--t-fast); }
+.footer__social a:hover, .footer__social a:focus-visible { color: #fff; background: rgba(255,255,255,0.07); border-color: rgba(255,255,255,0.34); transform: translateY(-2px); }
+.footer__socdot { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+.footer__socdot svg { width: 16px; height: 16px; }
+.footer__soc--fb .footer__socdot { background: var(--fb); }
+.footer__soc--ig .footer__socdot { background: var(--ig-grad); }
 .footer__bottom { display:flex; align-items:center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; border-top: 1px solid rgba(255,255,255,0.12); margin-top: clamp(2.5rem,1.5rem + 3vw,4rem); padding-block: 1.6rem; position: relative; z-index: 1; font-size: 0.84rem; }
 .footer__bottom a:hover { color: #fff; }
 .footer__credit a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

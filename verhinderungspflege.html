@@ -23,7 +23,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=3">
 <link rel="icon" type="image/png" sizes="16x16" href="assets/img/favicon-16.png?v=3">
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png?v=3">
-<link rel="stylesheet" href="assets/css/style.css?v=91">
+<link rel="stylesheet" href="assets/css/style.css?v=92">
 </head>
 <body>
 
@@ -39,8 +39,8 @@
       <span class="lbl">Mo–Fr 8:00–16:00 Uhr</span>
     </div>
     <div class="topbar__social">
-      <a href="https://www.facebook.com/devriesdienstleistungen/" target="_blank" rel="noopener" aria-label="Facebook"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12z"/></svg></a>
-      <a href="https://www.instagram.com/dv_devries/" target="_blank" rel="noopener" aria-label="Instagram"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a>
+      <a class="topbar__soc topbar__soc--fb" href="https://www.facebook.com/devriesdienstleistungen/" target="_blank" rel="noopener noreferrer" aria-label="Facebook (öffnet in neuem Tab)"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12z"/></svg></a>
+      <a class="topbar__soc topbar__soc--ig" href="https://www.instagram.com/dv_devries/" target="_blank" rel="noopener noreferrer" aria-label="Instagram: @dv_devries (öffnet in neuem Tab)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a>
     </div>
   </div>
 </div>
@@ -67,6 +67,10 @@
         <li><a href="stellenangebote.html" data-eds="lbl-stellen">Stellenangebote</a></li>
         <li><a href="kontakt.html" data-eds="lbl-kontakt">Kontakt</a></li>
       </ul>
+      <div class="nav__social">
+        <a class="soc soc--fb" href="https://www.facebook.com/devriesdienstleistungen/" target="_blank" rel="noopener noreferrer" aria-label="Facebook (öffnet in neuem Tab)" title="Facebook"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12z"/></svg></a>
+        <a class="soc soc--ig" href="https://www.instagram.com/dv_devries/" target="_blank" rel="noopener noreferrer" aria-label="Instagram: @dv_devries (öffnet in neuem Tab)" title="Instagram: @dv_devries"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a>
+      </div>
     </nav>
     <a href="termin.html" class="btn nav__cta nav__cta--desktop" data-magnetic="0.25"><span data-eds="lbl-termin">Termin buchen</span>
       <svg class="btn__arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg>
@@ -105,6 +109,10 @@
     <a class="btn mnav__cta" href="termin.html" style="--i:10"><span data-eds="lbl-termin">Termin buchen</span>
       <svg class="btn__arrow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg>
     </a>
+    <div class="mnav__social" style="--i:11">
+      <a class="mnav__soc mnav__soc--fb" href="https://www.facebook.com/devriesdienstleistungen/" target="_blank" rel="noopener noreferrer" aria-label="Facebook (öffnet in neuem Tab)"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12z"/></svg><span>Facebook</span></a>
+      <a class="mnav__soc mnav__soc--ig" href="https://www.instagram.com/dv_devries/" target="_blank" rel="noopener noreferrer" aria-label="Instagram: @dv_devries (öffnet in neuem Tab)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg><span>Instagram</span></a>
+    </div>
   </div>
 </div>
 
@@ -254,8 +262,8 @@
         <address class="footer__addr"><span data-eds="foot-addr-street">An den Flachsrotten 2</span><br><span data-eds="foot-addr-city">31020 Salzhemmendorf</span></address>
         <p class="footer__hours"><strong data-eds="foot-hours-label">Öffnungszeiten</strong><br><span data-eds="foot-hours-days">Montag – Freitag</span><br><span data-eds="foot-hours-time">8:00 bis 16:00 Uhr</span></p>
         <div class="footer__social">
-          <a href="https://www.facebook.com/devriesdienstleistungen/" target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12z"/></svg></a>
-          <a href="https://www.instagram.com/dv_devries/" target="_blank" rel="noopener" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a>
+          <a class="footer__soc footer__soc--fb" href="https://www.facebook.com/devriesdienstleistungen/" target="_blank" rel="noopener noreferrer" aria-label="Facebook (öffnet in neuem Tab)"><span class="footer__socdot"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.78-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.44 2.89h-2.34v6.99A10 10 0 0 0 22 12z"/></svg></span>Facebook</a>
+          <a class="footer__soc footer__soc--ig" href="https://www.instagram.com/dv_devries/" target="_blank" rel="noopener noreferrer" aria-label="Instagram: @dv_devries (öffnet in neuem Tab)"><span class="footer__socdot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></span>Instagram</a>
         </div>
       </div>
       <div class="footer__col">
@@ -281,7 +289,7 @@
         <a href="termin.html" data-eds="lbl-termin">Termin buchen</a>
         <a href="kontakt.html" data-eds="lbl-kontaktformular">Kontaktformular</a>
         <a href="mailto:info@andreasdevries.de" data-eds="contact-email">info@andreasdevries.de</a>
-        <a href="https://www.instagram.com/dv_devries/" target="_blank" rel="noopener" data-eds="lbl-instagram">Instagram</a>
+        <a href="https://www.instagram.com/dv_devries/" target="_blank" rel="noopener noreferrer" data-eds="lbl-instagram">Instagram</a>
         <div class="eb-footadd" data-foot-zone="kontakt"></div>
       </div>
     </div>
